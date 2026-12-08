@@ -5,24 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#15131a">
 <title>Bulb Remote</title>
-<meta name="claude:search" content="A phone remote for a Bluetooth colour bulb of the Happy Lighting / Triones kind, run in Chrome with Web Bluetooth. Name the bulb, set colour or warm white, save one-tap scenes, run custom effects like candle and ocean, sync to music through the microphone, set sleep and sunrise fades, take colours from a photo, and write scene links to NFC tags. Dark app-style page with a large glowing bulb.">
+<meta name="claude:search" content="A phone remote for a Bluetooth colour bulb of the Happy Lighting / Triones kind, run in Chrome with Web Bluetooth. Colours, favourites, scenes with NFC links, custom and built-in effects, music sync, clap and voice-phrase switching, games like Simon and a reaction test, Morse code, tilt and shake control, TV glow from the camera, sleep, wind-down and sunrise timers. Dark app-style page with a large glowing bulb.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: friendly, quiet, a bedside remote
+/* VOICE: friendly, playful, a bedside remote
    IDEA: a lamp on a night-time shelf — one glass globe glowing in the live colour
    PICTURE: the big drawn bulb at the top, lit by whatever the bulb is doing right now
    COLOUR and TYPE: night room #15131a, warm lamplight accent #ffb648, Sora
-   LAYOUT: bulb + name + power, then tabs (Colour, Scenes, Effects, Music, Timers, Photo), one column */
+   LAYOUT: bulb + name + power, then scrolling tabs, one panel at a time, one column */
 :root{color-scheme:light dark;--bg:light-dark(#f4efe6,#15131a);--card:light-dark(#fffaf2,#211e28);--ink:light-dark(#1d1a22,#f3eee6);--mute:light-dark(#6b6472,#a69fae);--line:light-dark(#e3d9c8,#34303d);--acc:#ffb648;--accInk:#241800}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:640px;margin:0 auto;padding:clamp(18px,4vw,40px) 16px 60px}
-button,input,select{font:inherit;color:inherit}
-button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.45;cursor:default}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .pri,.on{background:var(--acc)!important;color:var(--accInk)!important;border-color:var(--acc)!important;font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .mute{color:var(--mute);font-size:14px}
@@ -56,7 +56,7 @@ h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0}
 <h1 id="title">Bulb Remote</h1>
 <input class="name" id="name" aria-label="Bulb name" placeholder="Bulb name" hidden>
 <div id="status" class="mute">Not connected</div>
-<div class="row" id="connRow"><button class="pri" id="add">Connect bulb</button><button id="re" hidden>Reconnect</button></div>
+<div class="row"><button class="pri" id="add">Connect bulb</button><button id="re" hidden>Reconnect</button></div>
 <button id="pw" hidden>Off</button>
 </div>
 </section>
@@ -65,98 +65,236 @@ h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0}
 <style>
 .tabs{display:flex;gap:6px;overflow-x:auto;margin:22px 0 14px;padding-bottom:4px;scrollbar-width:none}
 .tabs button{flex:none;border-radius:999px}
-.panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
-.panel.show{display:block}
-.panel h2{font-size:18px;margin:0 0 4px}
+.panel{display:none}
+.panel.show{display:grid;gap:14px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.box h2{font-size:18px;margin:0 0 4px}
+.box p.mute{margin:0}
 label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
 input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 input[type=color]{width:64px;height:48px;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--card)}
-input[type=time],input[type=number],input[type=text],select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+input[type=time],input[type=text],select,textarea{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:8px 10px;font-size:16px}
+textarea{width:100%;min-height:110px;resize:vertical}
 .sw{width:40px;height:40px;min-height:0;padding:0;border-radius:50%}
+.swrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:10px}
 .grid button{min-height:54px;text-align:left;line-height:1.25;padding:8px 12px}
 .scene{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.dot{width:28px;height:28px;border-radius:50%;border:1px solid var(--line)}
+.dot{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);display:inline-block;vertical-align:middle}
 .scene .act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .scene .act button{min-height:40px;padding:0 10px;font-size:14px}
 .meter{height:10px;border-radius:6px;background:var(--bg);overflow:hidden;margin-top:10px}
 .meter i{display:block;height:100%;width:0;background:var(--acc)}
+.big{font-size:clamp(40px,12vw,72px);font-weight:700;line-height:1;text-align:center;margin:10px 0;font-variant-numeric:tabular-nums}
+.tap{width:100%;min-height:140px;font-size:28px;font-weight:700;border-radius:20px}
+.simon{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.simon button{min-height:100px;border-radius:20px;border:0;opacity:.45;transition:opacity .1s,transform .1s}
+.simon button.lit{opacity:1;transform:scale(1.03)}
+.vrow{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:10px}
+.vrow input{width:100%}
 #pal{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 #pal button{width:56px;height:56px;border-radius:14px}
-canvas#ph{display:none}
+#tvv{width:100%;max-height:200px;border-radius:12px;background:#000;margin-top:10px;display:none;object-fit:cover}
+canvas.hid{display:none}
 </style>
 <nav class="tabs" role="tablist">
-<button data-t="colour" class="on">Colour</button><button data-t="scenes">Scenes</button><button data-t="effects">Effects</button><button data-t="music">Music</button><button data-t="timers">Timers</button><button data-t="photo">Photo</button>
+<button data-t="colour" class="on">Colour</button><button data-t="scenes">Scenes</button><button data-t="effects">Effects</button><button data-t="sound">Sound &amp; voice</button><button data-t="games">Games</button><button data-t="play">Play</button><button data-t="timers">Timers</button><button data-t="photo">Photo &amp; TV</button>
 </nav>
 
+<!-- COLOUR -->
 <section class="panel show" id="p-colour">
+<div class="box">
 <h2>Colour</h2>
-<div class="row"><input type="color" id="col" value="#ffb648" aria-label="Pick a colour"><div class="row" id="sws"></div></div>
+<div class="row"><input type="color" id="col" value="#ffb648" aria-label="Pick a colour"><div class="swrow" id="sws" style="margin:0"></div></div>
 <label>Colour brightness <span id="bv">100%</span></label>
 <input type="range" id="br" min="3" max="100" value="100">
-<h2 style="margin-top:20px">Warm white</h2>
+<label>Recent colours</label>
+<div class="swrow" id="recent"><span class="mute">Colours you pick show up here.</span></div>
+<label>Favourites</label>
+<div class="swrow" id="favs"></div>
+<div class="row" style="margin-top:10px"><button id="favAdd">☆ Save this colour</button><button id="favEdit">Remove some</button></div>
+</div>
+<div class="box">
+<h2>Warm white</h2>
 <label>White level <span id="wv">80%</span></label>
 <input type="range" id="wh" min="1" max="100" value="80">
+</div>
 </section>
 
+<!-- SCENES -->
 <section class="panel" id="p-scenes">
+<div class="box">
 <h2>Scenes</h2>
-<p class="mute" style="margin:0">Tap a scene to use it. Save what the bulb is doing now as a new scene. Each scene has its own link, which you can put on an NFC tag or implant.</p>
+<p class="mute">Tap a scene to use it. Save what the bulb is doing now as a new scene. Each scene has its own link, which you can put on an NFC tag or implant.</p>
 <div id="scenes"></div>
 <div class="row" style="margin-top:12px"><input type="text" id="sname" placeholder="New scene name" style="flex:1"><button class="pri" id="ssave">Save current</button></div>
+</div>
 </section>
 
+<!-- EFFECTS -->
 <section class="panel" id="p-effects">
+<div class="box">
 <h2>Custom effects</h2>
-<p class="mute" style="margin:0">These run from this page, so keep it open. The screen stays awake while one runs.</p>
+<p class="mute">These run from this page, so keep it open. The screen stays awake while one runs.</p>
 <div class="grid" id="fxg"></div>
 <label>Speed <span id="fsv">1×</span></label>
 <input type="range" id="fs" min="25" max="300" value="100">
 <label>Brightness <span id="fbv">100%</span></label>
 <input type="range" id="fb" min="5" max="100" value="100">
-<details style="margin-top:16px"><summary>Built-in bulb effects</summary>
-<p class="mute">These run inside the bulb itself and keep going with the page closed.</p>
-<select id="bi" style="width:100%"><option value="">Choose…</option></select>
+</div>
+<div class="box">
+<h2>Built-in bulb effects</h2>
+<p class="mute">These run inside the bulb itself and keep going with the page closed. Not every bulb has all twenty, so try them to see which yours does.</p>
+<div class="grid" id="big"></div>
 <label>Speed (left is faster)</label><input type="range" id="bis" min="1" max="31" value="16">
-</details>
+</div>
 </section>
 
-<section class="panel" id="p-music">
-<h2>Music sync</h2>
-<p class="mute" style="margin:0">Listens through your phone's microphone and lights the bulb in time with the sound. Nothing is recorded or sent anywhere.</p>
-<label>Style</label>
-<select id="mm" style="width:100%"><option value="pulse">Pulse my colour</option><option value="beat">New colour on every beat</option><option value="flow">Rainbow that speeds up with the music</option></select>
+<!-- SOUND & VOICE -->
+<section class="panel" id="p-sound">
+<div class="box">
+<h2>Voice phrases</h2>
+<p class="mute">Say a phrase to switch the light. Tap <b>Record</b> and say it, or type it in. Then tap <b>Start listening</b>.</p>
+<div class="vrow"><span>On</span><input type="text" id="v-on" placeholder="e.g. lights on"><button data-rec="on">Record</button></div>
+<div class="vrow"><span>Off</span><input type="text" id="v-off" placeholder="e.g. lights off"><button data-rec="off">Record</button></div>
+<div class="vrow"><span>Switch</span><input type="text" id="v-toggle" placeholder="optional: flips on/off"><button data-rec="toggle">Record</button></div>
+<div class="row" style="margin-top:12px"><button class="pri" id="vgo">Start listening</button></div>
+<p class="mute" id="vheard" style="margin-top:10px"></p>
+<p class="mute" style="margin-top:8px">This uses Chrome's speech recognition, which sends what the microphone hears to Google to turn it into text. It needs the page open and an internet connection, and Android may play a little chime each time listening restarts.</p>
+</div>
+<div class="box">
+<h2>Microphone modes</h2>
+<p class="mute">These listen to sound around the phone. Nothing is recorded or sent anywhere.</p>
+<label>Mode</label>
+<select id="mm" style="width:100%">
+<option value="pulse">Music: pulse my colour</option>
+<option value="beat">Music: new colour on every beat</option>
+<option value="flow">Music: rainbow that speeds up with the music</option>
+<option value="clap">Clap twice to switch on/off</option>
+<option value="thunder">Thunder clap: loud bangs flash like lightning</option>
+</select>
 <label>Sensitivity</label><input type="range" id="ms" min="1" max="100" value="55">
 <div class="meter"><i id="lvl"></i></div>
 <div class="row" style="margin-top:12px"><button class="pri" id="mgo">Start listening</button></div>
+</div>
 </section>
 
+<!-- GAMES -->
+<section class="panel" id="p-games">
+<div class="box">
+<h2>Countdown clock</h2>
+<p class="mute">Thirty seconds. The bulb sweeps from blue to red, pulses in the last five seconds and flashes when time's up.</p>
+<div class="big" id="cdn">30</div>
+<div class="row"><button class="pri" id="cdgo">Start the clock</button></div>
+</div>
+<div class="box">
+<h2>Decision spinner</h2>
+<p class="mute">Put one choice per line (two to six). Each gets a colour; the bulb spins and lands on one.</p>
+<textarea id="spt">Pizza
+Chinese
+Indian
+Chippy</textarea>
+<div id="spl" class="swrow"></div>
+<div class="big" id="spres" style="font-size:clamp(28px,8vw,44px)"></div>
+<div class="row"><button class="pri" id="spgo">Spin</button></div>
+</div>
+<div class="box">
+<h2>Reaction test</h2>
+<p class="mute">Tap Start. The bulb goes dim red, then green at a random moment: tap the big button as fast as you can. Times include a little Bluetooth delay.</p>
+<div class="big" id="rxres">–</div>
+<p class="mute" id="rxbest" style="text-align:center"></p>
+<button class="tap" id="rxtap">Start</button>
+</div>
+<div class="box">
+<h2>Simon</h2>
+<p class="mute">Watch the bulb (and the buttons), then tap the colours back in the same order. Each round adds one more.</p>
+<div class="big" id="simsc" style="font-size:36px">Score 0</div>
+<p class="mute" id="simbest" style="text-align:center"></p>
+<div class="simon" id="simon">
+<button data-s="0" style="background:#ff2020" aria-label="Red"></button><button data-s="1" style="background:#20d040" aria-label="Green"></button>
+<button data-s="2" style="background:#2050ff" aria-label="Blue"></button><button data-s="3" style="background:#ffc800" aria-label="Yellow"></button>
+</div>
+<div class="row" style="margin-top:12px"><button class="pri" id="simgo">Start Simon</button></div>
+</div>
+</section>
+
+<!-- PLAY -->
+<section class="panel" id="p-play">
+<div class="box">
+<h2>Regeneration</h2>
+<p class="mute">A golden-orange flare that burns bright, then settles back to what the bulb was doing.</p>
+<div class="row" style="margin-top:10px"><button class="pri" id="regen">Regenerate</button></div>
+</div>
+<div class="box">
+<h2>Morse code</h2>
+<p class="mute">The bulb flashes your message in the current colour.</p>
+<input type="text" id="mot" value="CQ CQ DE SABRINA" style="width:100%;margin-top:10px" aria-label="Message">
+<label>Speed <span id="mwv">12</span> words per minute</label>
+<input type="range" id="mw" min="5" max="25" value="12">
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mor" style="width:22px;height:22px"> Repeat until stopped</label>
+<div class="big" id="mocur" style="font-size:28px;min-height:1.2em"></div>
+<div class="row"><button class="pri" id="mogo">Send</button></div>
+</div>
+<div class="box">
+<h2>Shake for a colour</h2>
+<p class="mute">Give the phone a good shake and the bulb jumps to a random colour.</p>
+<div class="row" style="margin-top:10px"><button class="pri" id="shk">Turn shake on</button></div>
+</div>
+<div class="box">
+<h2>Tilt to steer</h2>
+<p class="mute">Tilt the phone left and right to go round the colour wheel. Tip the top towards you to dim, away from you to brighten.</p>
+<div class="row" style="margin-top:10px"><button class="pri" id="tilt">Start tilting</button><span class="dot" id="tiltdot"></span></div>
+</div>
+</section>
+
+<!-- TIMERS -->
 <section class="panel" id="p-timers">
+<div class="box">
 <h2>Sleep fade</h2>
-<p class="mute" style="margin:0">Dims from the current setting down to off.</p>
+<p class="mute">Dims from the current setting down to off.</p>
 <div class="row" style="margin-top:8px"><select id="sd"><option>5</option><option>10</option><option selected>20</option><option>30</option><option>45</option><option>60</option></select><span>minutes</span><button class="pri" id="sgo">Start</button></div>
 <div id="sst" class="mute"></div>
-<h2 style="margin-top:22px">Sunrise</h2>
-<p class="mute" style="margin:0">Fades up from deep red through orange to warm white, finishing at the time you set.</p>
+</div>
+<div class="box">
+<h2>Wind-down</h2>
+<p class="mute">Over the evening the light slowly turns warmer and dimmer, from soft amber to a low red glow.</p>
+<div class="row" style="margin-top:8px"><select id="wdd"><option value="60">over 1 hour</option><option value="120" selected>over 2 hours</option><option value="180">over 3 hours</option></select><button class="pri" id="wdgo">Start</button></div>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="wdoff" checked style="width:22px;height:22px"> Then fade to off over 20 minutes</label>
+<div id="wdst" class="mute"></div>
+</div>
+<div class="box">
+<h2>Sunrise</h2>
+<p class="mute">Fades up from deep red through orange to warm white, finishing at the time you set.</p>
 <div class="row" style="margin-top:8px"><input type="time" id="rt" value="08:00"><select id="rd"><option value="10">over 10 min</option><option value="20">over 20 min</option><option value="30" selected>over 30 min</option><option value="45">over 45 min</option></select><button class="pri" id="rgo">Set</button></div>
 <div id="rst" class="mute"></div>
-<p class="mute">Timers need this page open, with the phone charging overnight. The page keeps the screen awake. Turn the screen brightness down rather than locking it.</p>
+</div>
+<p class="mute">Timers need this page open, with the phone charging. The page keeps the screen awake. Turn the screen brightness down rather than locking it.</p>
 </section>
 
+<!-- PHOTO & TV -->
 <section class="panel" id="p-photo">
+<div class="box">
+<h2>TV glow</h2>
+<p class="mute">Prop the phone up with its back camera facing the TV. The bulb follows the main colour on screen. Nothing is recorded.</p>
+<video id="tvv" muted playsinline></video>
+<label>Brightness <span id="tvbv">80%</span></label><input type="range" id="tvb" min="10" max="100" value="80">
+<div class="row" style="margin-top:12px"><button class="pri" id="tvgo">Start TV glow</button></div>
+</div>
+<div class="box">
 <h2>Colour from a photo</h2>
-<p class="mute" style="margin:0">Pick a photo and the bulb takes its main colours. Tap one to use it, or let it cycle through them slowly.</p>
+<p class="mute">Pick a photo and the bulb takes its main colours. Tap one to use it, or let it cycle through them slowly.</p>
 <div class="row" style="margin-top:10px"><input type="file" id="pf" accept="image/*"></div>
 <div id="pal"></div>
 <div class="row" style="margin-top:12px"><button id="pcy" disabled>Cycle through these</button></div>
-<canvas id="ph" width="64" height="64"></canvas>
+</div>
+<canvas id="ph" class="hid" width="64" height="64"></canvas><canvas id="tvc" class="hid" width="32" height="18"></canvas>
 </section>
 
 <style>footer{margin-top:26px;font-size:14px;color:var(--mute)}footer p{margin:8px 0}</style>
 <footer>
-<p>Close the Happy Lighting app before connecting, because the bulb only takes one connection at a time. Names and scenes are saved in this browser on this phone.</p>
+<p>Close the Happy Lighting app before connecting, because the bulb only takes one connection at a time. Names, scenes, favourites and scores are saved in this browser on this phone.</p>
 <details><summary>Making Reconnect automatic</summary>
-<p>Chrome only remembers Bluetooth devices between visits if you turn on a setting. Open <b>chrome://flags</b>, search for "Web Bluetooth new permissions backend", enable it and restart Chrome. After that, the page reconnects to your bulb when it opens, and NFC scene links work in one tap.</p>
+<p>Chrome only remembers Bluetooth devices between visits if you turn on a setting. Open <b>chrome://flags</b>, search for "Web Bluetooth new permissions backend", enable it and restart Chrome. After that, the page reconnects to your bulb when it opens and puts it back to what it was doing, and NFC scene links work in one tap.</p>
 </details>
 </footer>
 </div>
@@ -172,15 +310,17 @@ const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const rgb2hex=a=>'#'+a.map(x=>clamp(Math.round(x),0,255).toString(16).padStart(2,'0')).join('');
 const hsv=(h,s,v)=>{h=((h%360)+360)%360;const f=n=>{const k=(n+h/60)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return [f(5)*255,f(3)*255,f(1)*255]};
 const lerp=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function say(t){const m=$('#msg');m.textContent=t||'';m.classList.toggle('show',!!t)}
 
 /* ---------- bulb link ---------- */
 let dev=null,chr=null,queue=[],latest=null,busy=false;
-const st={power:false,mode:'colour',colour:'#ffb648',bright:100,white:80,fx:null,bi:null};
+const st=Object.assign({power:false,mode:'colour',colour:'#ffb648',bright:100,white:80,fx:null,bi:null,bis:16},ls.get('bulbState',{}));
+st.power=false;
 async function pump(){
   if(busy||!chr) return; busy=true;
   while(queue.length||latest){
-    const d=queue.length?queue.shift():latest; if(d===latest) latest=null;
+    let d; if(queue.length) d=queue.shift(); else {d=latest;latest=null}
     try{ if(chr.writeValueWithoutResponse) await chr.writeValueWithoutResponse(d); else await chr.writeValue(d); }
     catch(e){ try{await chr.writeValue(d)}catch(e2){} }
   }
@@ -196,6 +336,7 @@ const C={
 };
 
 /* ---------- drawing ---------- */
+const warm=w=>[255,190+w*.6,110+w*1.2];
 function show(rgb,level){
   const on=st.power&&level>0.01;
   const col=on?rgb2hex(rgb):'#3a3640';
@@ -203,57 +344,86 @@ function show(rgb,level){
   const h=$('#halo');h.setAttribute('fill',col);h.setAttribute('opacity',on?(.2+.6*level):0);
   const pw=$('#pw');pw.classList.toggle('on',st.power);pw.textContent=st.power?'On — tap to switch off':'Off — tap to switch on';
 }
-const warm=w=>[255,190+w*.6,110+w*1.2];
+function showStatic(){
+  if(!st.power) return show([0,0,0],0);
+  if(st.mode==='white') show(warm(st.white),.3+st.white/140);
+  else if(st.mode==='bi') show([200,140,255],.8);
+  else show(hex2rgb(st.colour),st.bright/100);
+}
+function sendStatic(){
+  if(st.mode==='white') C.white(st.white*2.55);
+  else C.rgb(hex2rgb(st.colour).map(x=>x*st.bright/100));
+  showStatic();
+}
 
-/* ---------- running loops ---------- */
-let loop=null,wake=null;
+/* ---------- running loops (one at a time) ---------- */
+let loop=null,wake=null,voiceOn=false;
 async function keepAwake(on){
   try{
     if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}
     if(!on&&wake){await wake.release();wake=null}
   }catch(e){}
 }
-const needsWake=()=>!!loop||sunrise.armed;
+const needsWake=()=>!!loop||sunrise.armed||voiceOn;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&needsWake())keepAwake(true)});
 function stopLoop(){
-  if(loop){loop.stop&&loop.stop();clearInterval(loop.id);loop=null}
-  document.querySelectorAll('#fxg button').forEach(b=>b.classList.remove('on'));
-  $('#mgo').textContent='Start listening';$('#mgo').classList.add('pri');$('#lvl').style.width='0';
-  $('#sst').textContent='';$('#sgo').textContent='Start';$('#pcy').textContent='Cycle through these';
+  if(loop){const l=loop;loop=null;clearInterval(l.id);try{l.stop&&l.stop()}catch(e){}}
+  document.querySelectorAll('[data-fx].on,[data-bi].on').forEach(b=>b.classList.remove('on'));
   keepAwake(needsWake());
 }
+function ensureOn(){if(!st.power){st.power=true;C.on()}}
 function runLoop(name,fn,ms=70,stop){
-  stopLoop();
-  if(!st.power){st.power=true;C.on()}
+  stopLoop();ensureOn();
   const t0=performance.now();
-  loop={name,stop,id:setInterval(()=>fn((performance.now()-t0)/1000),ms)};
-  keepAwake(true);
+  const me={name,stop};me.id=setInterval(()=>{if(loop===me)fn((performance.now()-t0)/1000)},ms);
+  loop=me;keepAwake(true);return me;
+}
+function session(name,stop){const tok={dead:false};tok.loop=runLoop(name,()=>{},1000,()=>{tok.dead=true;stop&&stop()});return tok}
+const snapshot=()=>({...st});
+function save(){const {power,mode,colour,bright,white,fx,bi,bis}=st;ls.set('bulbState',{power,mode,colour,bright,white,fx,bi,bis})}
+function applyState(s){
+  if(!s.power){power(false);return}
+  if(s.mode==='white') setWhite(s.white);
+  else if(s.mode==='fx'&&FX[s.fx]) runFx(s.fx);
+  else if(s.mode==='bi'&&s.bi) runBi(s.bi,s.bis);
+  else setColour(s.colour,s.bright);
 }
 
 /* ---------- basic controls ---------- */
-function setColour(hex,bright,quiet){
+function setColour(hex,bright){
   stopLoop();st.mode='colour';st.colour=hex;if(bright!=null)st.bright=bright;
-  if(!st.power){st.power=true;C.on()}
-  const c=hex2rgb(st.colour).map(x=>x*st.bright/100);
-  C.rgb(c,true);show(hex2rgb(st.colour),st.bright/100);
+  ensureOn();sendStatic();save();
   $('#col').value=st.colour;$('#br').value=st.bright;$('#bv').textContent=st.bright+'%';
 }
 function setWhite(w){
-  stopLoop();st.mode='white';st.white=w;
-  if(!st.power){st.power=true;C.on()}
-  C.white(w*2.55,true);show(warm(w),.3+w/140);
+  stopLoop();st.mode='white';st.white=w;ensureOn();sendStatic();save();
   $('#wh').value=w;$('#wv').textContent=w+'%';
 }
 function power(on){
   stopLoop();st.power=on;(on?C.on:C.off)();
-  if(on){st.mode==='white'?show(warm(st.white),.3+st.white/140):show(hex2rgb(st.colour),st.bright/100)}else show([0,0,0],0);
+  if(on){if(st.mode==='fx'&&FX[st.fx]){runFx(st.fx);return} if(st.mode==='bi'&&st.bi){runBi(st.bi,st.bis);return} sendStatic()}
+  showStatic();save();
 }
 $('#pw').onclick=()=>power(!st.power);
 $('#col').oninput=e=>setColour(e.target.value);
+$('#col').onchange=e=>addRecent(e.target.value);
 $('#br').oninput=e=>setColour(st.colour,+e.target.value);
 $('#wh').oninput=e=>setWhite(+e.target.value);
-$('#sws').innerHTML=['#ff0000','#ff6a00','#ffd000','#00ff40','#00d0ff','#0030ff','#9000ff','#ff00a0'].map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('');
-$('#sws').onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(c)setColour(c)};
+const SWS=['#ff0000','#ff6a00','#ffd000','#00ff40','#00d0ff','#0030ff','#9000ff','#ff00a0'];
+const swBtn=(c,extra='')=>`<button class="sw" data-c="${esc(c)}" ${extra} style="background:${esc(c)}" aria-label="Colour ${esc(c)}"></button>`;
+$('#sws').innerHTML=SWS.map(c=>swBtn(c)).join('');
+$('#sws').onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(c){setColour(c);addRecent(c)}};
+
+/* recents & favourites */
+let recent=ls.get('bulbRecent',[]),favs=ls.get('bulbFavs',['#ff7a1a','#7a00ff']),favRemove=false;
+function drawRecent(){$('#recent').innerHTML=recent.length?recent.map(c=>swBtn(c)).join(''):'<span class="mute">Colours you pick show up here.</span>'}
+function drawFavs(){$('#favs').innerHTML=favs.length?favs.map((c,i)=>swBtn(c,`data-f="${i}"`)).join(''):'<span class="mute">No favourites yet.</span>';$('#favEdit').classList.toggle('on',favRemove);$('#favEdit').textContent=favRemove?'Done removing':'Remove some'}
+function addRecent(c){c=c.toLowerCase();recent=[c,...recent.filter(x=>x!==c)].slice(0,8);ls.set('bulbRecent',recent);drawRecent()}
+$('#recent').onclick=e=>{const c=e.target.dataset&&e.target.dataset.c;if(c)setColour(c)};
+$('#favs').onclick=e=>{const d=e.target.dataset||{};if(d.f==null)return;if(favRemove){favs.splice(+d.f,1);ls.set('bulbFavs',favs);drawFavs()}else setColour(d.c)};
+$('#favAdd').onclick=()=>{const c=st.colour.toLowerCase();if(!favs.includes(c)){favs.push(c);ls.set('bulbFavs',favs)}favRemove=false;drawFavs();say('Saved '+c+' to favourites.')};
+$('#favEdit').onclick=()=>{favRemove=!favRemove;drawFavs()};
+drawRecent();drawFavs();
 
 /* ---------- tabs ---------- */
 document.querySelector('.tabs').onclick=e=>{
@@ -264,62 +434,297 @@ document.querySelector('.tabs').onclick=e=>{
 
 /* ---------- custom effects ---------- */
 const sp=()=>+$('#fs').value/100, fbr=()=>+$('#fb').value/100;
-$('#fs').oninput=()=>$('#fsv').textContent=(sp()).toFixed(2).replace(/\.?0+$/,'')+'×';
+$('#fs').oninput=()=>$('#fsv').textContent=(+sp().toFixed(2))+'×';
 $('#fb').oninput=()=>$('#fbv').textContent=$('#fb').value+'%';
 let noise=0;
+const XM=[[255,0,0],[0,220,40],[255,160,0]];
 const FX={
-  candle:{n:'Candle',f:t=>{noise+= (Math.random()-.5)*.35*sp();noise*=.85;const k=clamp(.75+noise+Math.sin(t*7*sp())*.05,.35,1);return [[255,110,12],k]}},
-  fire:{n:'Fireplace',f:t=>{const k=clamp(.6+Math.random()*.4,0,1);return [lerp([255,30,0],[255,140,10],Math.random()),k]}},
-  ocean:{n:'Ocean drift',f:t=>{const a=Math.sin(t*.35*sp())*.5+.5,b=Math.sin(t*.9*sp())*.15;return [lerp([0,60,255],[0,220,180],a),.7+b]}},
+  candle:{n:'Candle',f:t=>{noise+=(Math.random()-.5)*.35*sp();noise*=.85;return [[255,110,12],clamp(.75+noise+Math.sin(t*7*sp())*.05,.35,1)]}},
+  fire:{n:'Fireplace',f:()=>[lerp([255,30,0],[255,140,10],Math.random()),.6+Math.random()*.4]},
+  ocean:{n:'Ocean drift',f:t=>{const a=Math.sin(t*.35*sp())*.5+.5;return [lerp([0,60,255],[0,220,180],a),.7+Math.sin(t*.9*sp())*.15]}},
   tardis:{n:'TARDIS pulse',f:t=>{const a=Math.sin(t*1.1*sp());return [[0,40,255],.15+.85*a*a]}},
-  storm:{n:'Thunderstorm',f:t=>{if(Math.random()<.012*sp())return [[220,230,255],1];return [[10,20,90],.35+Math.sin(t*.5)*.1]}},
-  aurora:{n:'Northern lights',f:t=>{const h=150+Math.sin(t*.25*sp())*60+Math.sin(t*.07*sp())*40;return [hsv(h,1,1),.6+Math.sin(t*.6*sp())*.3]}},
+  xmas:{n:'Christmas twinkle',f:t=>{const x=t*sp()/1.8,i=Math.floor(x),f=x-i,c=lerp(XM[i%3],XM[(i+1)%3],clamp((f-.75)/.25,0,1));const tw=Math.random()<.05?1:.7+.2*Math.sin(t*11);return [Math.random()<.02?[255,230,180]:c,tw]}},
+  storm:{n:'Thunderstorm',f:t=>Math.random()<.012*sp()?[[220,230,255],1]:[[10,20,90],.35+Math.sin(t*.5)*.1]},
+  aurora:{n:'Northern lights',f:t=>[hsv(150+Math.sin(t*.25*sp())*60+Math.sin(t*.07*sp())*40,1,1),.6+Math.sin(t*.6*sp())*.3]},
   rainbow:{n:'Slow rainbow',f:t=>[hsv(t*20*sp(),1,1),1]},
   breathe:{n:'Breathe (my colour)',f:t=>{const a=Math.sin(t*.8*sp());return [hex2rgb(st.colour),.08+.92*a*a]}},
-  disco:{n:'Disco',f:t=>{const s=Math.floor(t*3*sp());if(s!==FX.disco.s){FX.disco.s=s;FX.disco.c=hsv(Math.random()*360,1,1)}return [FX.disco.c||[255,0,0],1]}},
+  disco:{n:'Disco',f:t=>{const s=Math.floor(t*3*sp());if(s!==FX.disco.s){FX.disco.s=s;FX.disco.c=hsv(Math.random()*360,1,1)}return [FX.disco.c,1]}},
   police:{n:'Blue lights',f:t=>{const p=(t*3*sp())%2;return [[0,30,255],(p<.15||(p>.3&&p<.45))?1:.02]}}
 };
 $('#fxg').innerHTML=Object.entries(FX).map(([k,v])=>`<button data-fx="${k}">${v.n}</button>`).join('');
 function runFx(k){
   const e=FX[k];if(!e)return;
   runLoop('fx',t=>{const [c,k2]=e.f(t),l=clamp(k2,0,1)*fbr();C.rgb(c.map(x=>x*l),true);show(c,l)});
-  st.mode='fx';st.fx=k;
+  st.mode='fx';st.fx=k;save();
   document.querySelectorAll('#fxg button').forEach(b=>b.classList.toggle('on',b.dataset.fx===k));
 }
-$('#fxg').onclick=e=>{const k=e.target.dataset&&e.target.dataset.fx;if(!k)return;if(loop&&st.fx===k&&st.mode==='fx'){stopLoop();setColour(st.colour)}else runFx(k)};
-const BI=[[0x25,'Seven-colour fade'],[0x26,'Red pulse'],[0x27,'Green pulse'],[0x28,'Blue pulse'],[0x29,'Yellow pulse'],[0x2a,'Cyan pulse'],[0x2b,'Purple pulse'],[0x2c,'White pulse'],[0x2d,'Red/green fade'],[0x2e,'Red/blue fade'],[0x2f,'Green/blue fade'],[0x30,'Seven-colour strobe'],[0x38,'Seven-colour jump']];
-$('#bi').innerHTML+=BI.map(([m,n])=>`<option value="${m}">${n}</option>`).join('');
-const runBi=()=>{const m=+$('#bi').value;if(!m)return;stopLoop();if(!st.power){st.power=true;C.on()}st.mode='bi';st.bi=m;C.builtin(m,+$('#bis').value);show([200,140,255],.8)};
-$('#bi').onchange=runBi;$('#bis').onchange=runBi;
+$('#fxg').onclick=e=>{const k=e.target.dataset&&e.target.dataset.fx;if(!k)return;if(loop&&loop.name==='fx'&&st.fx===k)setColour(st.colour);else runFx(k)};
 
-/* ---------- music ---------- */
+/* built-in effects */
+const BI=[[0x25,'Seven-colour fade'],[0x26,'Red fade'],[0x27,'Green fade'],[0x28,'Blue fade'],[0x29,'Yellow fade'],[0x2a,'Cyan fade'],[0x2b,'Purple fade'],[0x2c,'White fade'],[0x2d,'Red/green fade'],[0x2e,'Red/blue fade'],[0x2f,'Green/blue fade'],[0x30,'Seven-colour strobe'],[0x31,'Red strobe'],[0x32,'Green strobe'],[0x33,'Blue strobe'],[0x34,'Yellow strobe'],[0x35,'Cyan strobe'],[0x36,'Purple strobe'],[0x37,'White strobe'],[0x38,'Seven-colour jump']];
+$('#big').innerHTML=BI.map(([m,n])=>`<button data-bi="${m}">${n}</button>`).join('');
+function runBi(m,speed){
+  stopLoop();ensureOn();st.mode='bi';st.bi=m;st.bis=speed||+$('#bis').value;C.builtin(m,st.bis);showStatic();save();
+  document.querySelectorAll('#big button').forEach(b=>b.classList.toggle('on',+b.dataset.bi===m));
+}
+$('#big').onclick=e=>{const m=e.target.dataset&&e.target.dataset.bi;if(m)runBi(+m)};
+$('#bis').onchange=()=>{if(st.mode==='bi'&&st.bi)runBi(st.bi,+$('#bis').value)};
+
+/* ---------- microphone modes ---------- */
 $('#mgo').onclick=async()=>{
-  if(loop&&loop.name==='music'){stopLoop();return}
-  let stream_;
-  try{stream_=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  if(loop&&loop.name==='sound'){stopLoop();return}
+  let ms;
+  try{ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
   catch(e){say("Couldn't use the microphone. Allow microphone access for this page in Chrome's site settings.");return}
   const ac=new (window.AudioContext||window.webkitAudioContext)();
-  const an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.5;
-  ac.createMediaStreamSource(stream_).connect(an);
+  const an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.3;
+  ac.createMediaStreamSource(ms).connect(an);
   const buf=new Uint8Array(an.frequencyBinCount);
-  let avg=.05,lvl=0,hue=Math.random()*360,lastBeat=0,flow=0;
-  runLoop('music',t=>{
+  let avg=.05,lvl=0,hue=Math.random()*360,lastBeat=0,flow=0,onsets=[],lastToggle=0,flashAt=-9,flashing=false,prev=0;
+  const mode=$('#mm').value;
+  if(mode==='clap'||mode==='thunder'){if(st.power)sendStatic()}
+  runLoop('sound',t=>{
     an.getByteFrequencyData(buf);
     let bass=0;for(let i=1;i<12;i++)bass+=buf[i];bass/=11*255;
-    let all=0;for(let i=1;i<200;i++)all+=buf[i];all/=199*255;
+    let all=0;for(let i=1;i<300;i++)all+=buf[i];all/=299*255;
     const sens=+$('#ms').value/50;
     const e=bass*.7+all*.3;avg=avg*.97+e*.03;
     const raw=clamp((e-avg*.6)*3*sens,0,1);lvl=Math.max(raw,lvl*.8);
     $('#lvl').style.width=Math.round(lvl*100)+'%';
-    const m=$('#mm').value;let c;
+    const m=$('#mm').value;
+    const onset=all>prev*1.8+.02&&all>.22/sens;prev=all*.5+prev*.5;
+    if(m==='clap'){
+      if(onset){onsets=onsets.filter(x=>t-x<1).concat(t);
+        const n=onsets.length;
+        if(n>=2&&t-lastToggle>1.2){const gap=onsets[n-1]-onsets[n-2];if(gap>.15&&gap<.8){lastToggle=t;onsets=[];st.power=!st.power;if(st.power){C.on();sendStatic()}else{C.off();show([0,0,0],0)}save()}}}
+      return;
+    }
+    if(m==='thunder'){
+      if(onset&&t-flashAt>1.2){flashAt=t;flashing=true}
+      const d=t-flashAt;
+      if(flashing&&d<.5){const lit=d<.08||(d>.16&&d<.32);C.rgb(lit?[230,235,255]:[0,0,0],true);show([230,235,255],lit?1:.05)}
+      else if(flashing){flashing=false;if(st.power)sendStatic()}
+      return;
+    }
     if(e>avg*1.35&&e>.08&&t-lastBeat>.25){lastBeat=t;hue+=60+Math.random()*120}
-    if(m==='pulse')c=hex2rgb(st.colour);
-    else if(m==='beat')c=hsv(hue,1,1);
-    else{flow+=.5+lvl*12;c=hsv(flow,1,1)}
+    let c;if(m==='pulse')c=hex2rgb(st.colour);else if(m==='beat')c=hsv(hue,1,1);else{flow+=.5+lvl*12;c=hsv(flow,1,1)}
     const l=m==='flow'?.35+.65*lvl:.05+.95*lvl;
     C.rgb(c.map(x=>x*l),true);show(c,l);
-  },50,()=>{stream_.getTracks().forEach(x=>x.stop());ac.close()});
-  st.mode='music';$('#mgo').textContent='Stop listening';$('#mgo').classList.remove('pri');
+  },40,()=>{ms.getTracks().forEach(x=>x.stop());ac.close();$('#mgo').textContent='Start listening';$('#mgo').classList.add('pri');$('#lvl').style.width='0';showStatic()});
+  $('#mgo').textContent='Stop listening';$('#mgo').classList.remove('pri');
+};
+
+/* ---------- voice phrases ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const vp=ls.get('bulbVoice',{on:'lights on',off:'lights off',toggle:''});
+['on','off','toggle'].forEach(k=>{const i=$('#v-'+k);i.value=vp[k]||'';i.onchange=()=>{vp[k]=i.value.trim();ls.set('bulbVoice',vp)}});
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim();
+function heardMatches(heard,phrase){
+  phrase=norm(phrase);if(!phrase)return false;heard=norm(heard);
+  if((' '+heard+' ').includes(' '+phrase+' '))return true;
+  const hw=new Set(heard.split(' '));return phrase.split(' ').every(w=>hw.has(w));
+}
+let rec=null,lastCmd=0;
+function newRec(cont){const r=new SR();r.lang='en-GB';r.continuous=cont;r.interimResults=cont;r.maxAlternatives=3;return r}
+document.querySelectorAll('[data-rec]').forEach(b=>b.onclick=()=>{
+  if(!SR){say("This browser doesn't support speech recognition. Chrome on Android does.");return}
+  if(voiceOn){say('Stop listening first, then record.');return}
+  const k=b.dataset.rec,r=newRec(false);b.textContent='Listening…';b.classList.add('on');
+  r.onresult=e=>{const t=e.results[0][0].transcript;$('#v-'+k).value=norm(t);vp[k]=norm(t);ls.set('bulbVoice',vp);say('Got it: "'+norm(t)+'"')};
+  r.onerror=e=>say(e.error==='not-allowed'?"Microphone access was refused. Allow it in Chrome's site settings.":"Didn't catch that. Try again.");
+  r.onend=()=>{b.textContent='Record';b.classList.remove('on')};
+  try{r.start()}catch(e){b.textContent='Record';b.classList.remove('on')}
+});
+function voiceCommand(k){
+  const now=Date.now();if(now-lastCmd<2000)return;lastCmd=now;
+  if(!chr){say('Heard "'+vp[k]+'" but the bulb isn\'t connected.');return}
+  if(k==='on')power(true);else if(k==='off')power(false);else power(!st.power);
+  say('Heard "'+vp[k]+'": light '+(st.power?'on':'off'));
+}
+function startVoice(){
+  rec=newRec(true);
+  rec.onresult=e=>{
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const res=e.results[i];const alts=[...res].map(a=>a.transcript);
+      $('#vheard').textContent='Heard: '+alts[0].trim();
+      for(const k of ['off','on','toggle']){if(vp[k]&&alts.some(a=>heardMatches(a,vp[k]))){voiceCommand(k);return}}
+    }
+  };
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){stopVoice();say("Microphone or speech recognition was refused. Allow it in Chrome's site settings.")}};
+  rec.onend=()=>{if(voiceOn)setTimeout(()=>{if(voiceOn)try{rec.start()}catch(e){}},250)};
+  try{rec.start()}catch(e){}
+}
+function stopVoice(){voiceOn=false;try{rec&&rec.abort()}catch(e){}rec=null;$('#vgo').textContent='Start listening';$('#vgo').classList.add('pri');$('#vheard').textContent='';keepAwake(needsWake())}
+$('#vgo').onclick=()=>{
+  if(voiceOn){stopVoice();return}
+  if(!SR){say("This browser doesn't support speech recognition. Chrome on Android does.");return}
+  ['on','off','toggle'].forEach(k=>vp[k]=$('#v-'+k).value.trim());ls.set('bulbVoice',vp);
+  if(!vp.on&&!vp.off&&!vp.toggle){say('Add at least one phrase first.');return}
+  voiceOn=true;$('#vgo').textContent='Stop listening';$('#vgo').classList.remove('pri');keepAwake(true);startVoice();
+  say('Listening for your phrases. Keep this page open.');
+};
+
+/* ---------- games ---------- */
+let actx=null;
+function beep(f,d,v=.25){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(v,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d);o.start();o.stop(actx.currentTime+d)}catch(e){}}
+
+/* countdown */
+$('#cdgo').onclick=()=>{
+  if(loop&&loop.name==='countdown'){stopLoop();return}
+  const snap=snapshot();let done=false,lastSec=31;beep(660,.15);
+  const me=runLoop('countdown',t=>{
+    const rem=30-t;
+    if(rem>0){
+      const s=Math.ceil(rem);$('#cdn').textContent=s;
+      if(s!==lastSec){lastSec=s;if(s<=5)beep(880,.08,.15)}
+      const c=hsv(220*(rem/30),1,1),l=rem<5?.35+.65*Math.abs(Math.cos(Math.PI*rem)):1;
+      C.rgb(c.map(x=>x*l),true);show(c,l);return;
+    }
+    if(done)return;done=true;$('#cdn').textContent="Time's up";beep(440,.9,.3);
+    (async()=>{for(let i=0;i<3;i++){C.rgb([255,0,0]);show([255,0,0],1);await sleep(250);C.rgb([0,0,0]);show([255,0,0],.05);await sleep(250)}if(loop===me)applyState(snap)})();
+  },50,()=>{$('#cdgo').textContent='Start the clock';$('#cdgo').classList.add('pri');setTimeout(()=>{$('#cdn').textContent='30'},1500)});
+  $('#cdgo').textContent='Stop';$('#cdgo').classList.remove('pri');
+};
+
+/* decision spinner */
+const SPC=['#ff1a1a','#1a50ff','#18d040','#ffc400','#a020ff','#00d0e0'];
+const spOpts=()=>$('#spt').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,6);
+function drawSpin(){const o=spOpts();$('#spl').innerHTML=o.map((x,i)=>`<span style="display:inline-flex;gap:6px;align-items:center;margin-right:10px"><span class="dot" style="background:${SPC[i]}"></span>${esc(x)}</span>`).join('')}
+$('#spt').oninput=drawSpin;drawSpin();
+$('#spgo').onclick=()=>{
+  const o=spOpts();if(o.length<2){say('Put at least two choices, one per line.');return}
+  const n=o.length,win=Math.floor(Math.random()*n),start=Math.floor(Math.random()*n);
+  let N=24;while((start+N)%n!==win)N++;
+  const times=[];let acc=0;for(let k=0;k<N;k++){acc+=60*Math.pow(1.11,k)*(24/N);times.push(acc/1000)}
+  let k=-1;$('#spres').textContent='';
+  runLoop('spin',t=>{
+    let j=0;while(j<N&&times[j]<=t)j++;
+    if(j!==k){k=j;const idx=(start+k)%n,c=hex2rgb(SPC[idx]);C.rgb(c);show(c,1);$('#spres').textContent=o[idx];beep(1200,.03,.08)}
+    if(j>=N){$('#spres').textContent='→ '+o[win];beep(523,.2);setTimeout(()=>beep(784,.35),180);setColour(SPC[win],100)}
+  },20);
+};
+
+/* reaction */
+const rx={phase:'idle',go:0,tok:null,snap:null,best:ls.get('bulbReact',null)};
+const showBest=()=>$('#rxbest').textContent=rx.best?`Best: ${rx.best} ms`:'';showBest();
+async function rxStart(){
+  rx.snap=snapshot();rx.phase='wait';$('#rxres').textContent='Wait for green…';$('#rxtap').textContent='Tap when it turns green';
+  const tok=session('reaction',()=>{rx.phase='idle';$('#rxtap').textContent='Start'});rx.tok=tok;
+  C.rgb([90,0,0]);show([255,0,0],.35);
+  await sleep(2000+Math.random()*4000);if(tok.dead||rx.phase!=='wait')return;
+  C.rgb([0,255,40]);show([0,255,40],1);rx.go=performance.now();rx.phase='go';
+  await sleep(3000);if(tok.dead||rx.phase!=='go')return;
+  rxEnd('Too slow!');
+}
+async function rxEnd(text){
+  rx.phase='done';$('#rxres').textContent=text;const tok=rx.tok;
+  await sleep(1400);if(!tok.dead)applyState(rx.snap);
+}
+$('#rxtap').onclick=()=>{
+  if(rx.phase==='idle'||rx.phase==='done'){rxStart();return}
+  if(rx.phase==='wait'){C.rgb([255,0,0]);rxEnd('Too soon!');return}
+  if(rx.phase==='go'){const ms=Math.round(performance.now()-rx.go);if(!rx.best||ms<rx.best){rx.best=ms;ls.set('bulbReact',ms)}showBest();rxEnd(ms+' ms')}
+};
+
+/* simon */
+const SC=[[255,0,0],[0,255,40],[0,60,255],[255,190,0]];
+const sim={seq:[],idx:0,phase:'idle',tok:null,snap:null,best:ls.get('bulbSimon',0)};
+const simBtns=[...document.querySelectorAll('#simon button')];
+const simBest=()=>$('#simbest').textContent=sim.best?`Best: ${sim.best}`:'';simBest();
+async function simFlash(i,ms){simBtns[i].classList.add('lit');C.rgb(SC[i]);show(SC[i],1);beep([330,392,494,587][i],ms/1000*.9,.15);await sleep(ms);simBtns[i].classList.remove('lit');C.rgb([0,0,0]);show(SC[i],.05)}
+async function simPlay(){
+  sim.phase='show';const tok=sim.tok,ms=Math.max(260,620-sim.seq.length*25);
+  await sleep(600);
+  for(const i of sim.seq){if(tok.dead)return;await simFlash(i,ms);await sleep(180)}
+  if(!tok.dead){sim.phase='input';sim.idx=0}
+}
+$('#simgo').onclick=()=>{
+  if(loop&&loop.name==='simon'){stopLoop();return}
+  sim.snap=snapshot();sim.seq=[Math.floor(Math.random()*4)];$('#simsc').textContent='Score 0';
+  sim.tok=session('simon',()=>{sim.phase='idle';$('#simgo').textContent='Start Simon';$('#simgo').classList.add('pri');simBtns.forEach(b=>b.classList.remove('lit'))});
+  $('#simgo').textContent='Stop';$('#simgo').classList.remove('pri');C.rgb([0,0,0]);simPlay();
+};
+$('#simon').onclick=async e=>{
+  const s=e.target.dataset&&e.target.dataset.s;if(s==null||sim.phase!=='input')return;
+  const i=+s,tok=sim.tok;
+  if(i!==sim.seq[sim.idx]){
+    sim.phase='over';const score=sim.seq.length-1;
+    if(score>sim.best){sim.best=score;ls.set('bulbSimon',score)}simBest();
+    $('#simsc').textContent='Game over · score '+score;beep(150,.6,.3);
+    for(let k=0;k<3;k++){C.rgb([255,0,0]);show([255,0,0],1);await sleep(180);C.rgb([0,0,0]);show([255,0,0],.05);await sleep(180)}
+    if(!tok.dead)applyState(sim.snap);return;
+  }
+  sim.phase='busy';await simFlash(i,220);if(tok.dead)return;
+  sim.idx++;
+  if(sim.idx>=sim.seq.length){$('#simsc').textContent='Score '+sim.seq.length;sim.seq.push(Math.floor(Math.random()*4));simPlay()}
+  else sim.phase='input';
+};
+
+/* ---------- play ---------- */
+$('#regen').onclick=()=>{
+  const snap=snapshot();const back=snap.mode==='white'?warm(snap.white):hex2rgb(snap.colour);let done=false;
+  const me=runLoop('regen',t=>{
+    let c,l;
+    if(t<1){c=[255,150,20];l=t}
+    else if(t<6){c=lerp([255,120,0],[255,230,140],Math.random());l=.75+Math.random()*.25;if(Math.random()<.08){c=[255,250,220];l=1}}
+    else if(t<9){const f=(t-6)/3;c=lerp([255,180,60],back,f);l=1-f*.3}
+    else{if(!done){done=true;if(loop===me)applyState(snap)}return}
+    C.rgb(c.map(x=>x*l),true);show(c,l);
+  },40);
+};
+
+/* morse */
+const MORSE={a:'.-',b:'-...',c:'-.-.',d:'-..',e:'.',f:'..-.',g:'--.',h:'....',i:'..',j:'.---',k:'-.-',l:'.-..',m:'--',n:'-.',o:'---',p:'.--.',q:'--.-',r:'.-.',s:'...',t:'-',u:'..-',v:'...-',w:'.--',x:'-..-',y:'-.--',z:'--..','0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.','.':'.-.-.-',',':'--..--','?':'..--..','/':'-..-.','!':'-.-.--','@':'.--.-.','=':'-...-'};
+$('#mw').oninput=()=>$('#mwv').textContent=$('#mw').value;
+$('#mogo').onclick=async()=>{
+  if(loop&&loop.name==='morse'){stopLoop();return}
+  const text=$('#mot').value.toLowerCase().replace(/\s+/g,' ').trim();if(!text){say('Type a message first.');return}
+  const snap=snapshot(),c=st.mode==='white'?null:hex2rgb(st.colour);
+  const on=()=>{c?C.rgb(c):C.white(255);show(c||warm(100),1)},off=()=>{C.rgb([0,0,0]);show(c||warm(100),.04)};
+  const tok=session('morse',()=>{$('#mogo').textContent='Send';$('#mogo').classList.add('pri');$('#mocur').textContent=''});
+  $('#mogo').textContent='Stop';$('#mogo').classList.remove('pri');
+  do{
+    off();await sleep(600);
+    for(const ch of text){
+      if(tok.dead)return;const u=1200/+$('#mw').value;
+      if(ch===' '){$('#mocur').textContent='␣';await sleep(u*4);continue}
+      const code=MORSE[ch];if(!code)continue;
+      $('#mocur').textContent=ch.toUpperCase()+'  '+code.replace(/\./g,'·').replace(/-/g,'–');
+      for(const s of code){if(tok.dead)return;on();await sleep(s==='.'?u:u*3);off();await sleep(u)}
+      await sleep(u*2);
+    }
+    await sleep(1200);
+  }while($('#mor').checked&&!tok.dead);
+  if(!tok.dead)applyState(snap);
+};
+
+/* shake */
+let shakeOn=false,lastShake=0;
+function onMotion(e){
+  const a=e.accelerationIncludingGravity;if(!a)return;
+  const m=Math.hypot(a.x||0,a.y||0,a.z||0),now=Date.now();
+  if(Math.abs(m-9.8)>13&&now-lastShake>900&&chr){lastShake=now;const c=rgb2hex(hsv(Math.random()*360,1,1));setColour(c,100);addRecent(c)}
+}
+$('#shk').onclick=async()=>{
+  if(!shakeOn&&typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){try{if(await DeviceMotionEvent.requestPermission()!=='granted')return}catch(e){return}}
+  shakeOn=!shakeOn;
+  if(shakeOn)addEventListener('devicemotion',onMotion);else removeEventListener('devicemotion',onMotion);
+  $('#shk').textContent=shakeOn?'Turn shake off':'Turn shake on';$('#shk').classList.toggle('pri',!shakeOn);$('#shk').classList.toggle('on',shakeOn);
+};
+
+/* tilt */
+let ori={b:0,g:0,got:false};
+const onOri=e=>{if(e.beta==null)return;ori={b:e.beta,g:e.gamma,got:true}};
+$('#tilt').onclick=async()=>{
+  if(loop&&loop.name==='tilt'){stopLoop();return}
+  if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){try{if(await DeviceOrientationEvent.requestPermission()!=='granted')return}catch(e){return}}
+  addEventListener('deviceorientation',onOri);
+  runLoop('tilt',()=>{
+    if(!ori.got)return;
+    const h=(clamp(ori.g,-80,80)+80)*2.25,l=clamp((60-ori.b)/60,.05,1),c=hsv(h,1,1);
+    C.rgb(c.map(x=>x*l),true);show(c,l);$('#tiltdot').style.background=rgb2hex(c);st.colour=rgb2hex(c);
+  },70,()=>{removeEventListener('deviceorientation',onOri);$('#tilt').textContent='Start tilting';$('#tilt').classList.add('pri');st.mode='colour';st.bright=100;save()});
+  $('#tilt').textContent='Stop (keeps this colour)';$('#tilt').classList.remove('pri');
 };
 
 /* ---------- timers ---------- */
@@ -330,11 +735,23 @@ $('#sgo').onclick=()=>{
   runLoop('sleep',t=>{
     const p=clamp(t/D,0,1),k=(1-p)**1.6;
     if(white){C.white(w0*k,true);show(warm(st.white),(.3+st.white/140)*k)}else{C.rgb(c0.map(x=>x*k),true);show(hex2rgb(st.colour),st.bright/100*k)}
-    const left=Math.max(0,Math.ceil((end-Date.now())/60000));
-    $('#sst').textContent=`Fading… about ${left} min left. Tap Stop to cancel.`;
-    if(p>=1){stopLoop();st.power=false;C.off();show([0,0,0],0);$('#sst').textContent='Faded out. Goodnight.'}
-  },500);
+    $('#sst').textContent=`Fading… about ${Math.max(0,Math.ceil((end-Date.now())/60000))} min left.`;
+    if(p>=1){stopLoop();st.power=false;C.off();show([0,0,0],0);save();$('#sst').textContent='Faded out. Goodnight.'}
+  },500,()=>{$('#sgo').textContent='Start';if(st.power)$('#sst').textContent=''});
   $('#sgo').textContent='Stop';
+};
+$('#wdgo').onclick=()=>{
+  if(loop&&loop.name==='wind'){stopLoop();return}
+  const D=+$('#wdd').value*60,F=20*60,thenOff=$('#wdoff').checked;
+  runLoop('wind',t=>{
+    let c,l;
+    if(t<D){const p=t/D;c=lerp([255,170,80],[255,40,0],p);l=1-.92*p;$('#wdst').textContent=`Winding down… ${Math.ceil((D-t)/60)} min to go.`}
+    else if(thenOff&&t<D+F){const p=(t-D)/F;c=[255,40,0];l=.08*(1-p);$('#wdst').textContent=`Fading out… ${Math.ceil((D+F-t)/60)} min left.`}
+    else if(thenOff){stopLoop();st.power=false;C.off();show([0,0,0],0);save();$('#wdst').textContent='Faded out. Goodnight.';return}
+    else{c=[255,40,0];l=.08;$('#wdst').textContent='Holding a low glow.'}
+    C.rgb(c.map(x=>x*l),true);show(c,l);
+  },2000,()=>{$('#wdgo').textContent='Start';if(st.power)$('#wdst').textContent=''});
+  $('#wdgo').textContent='Stop';
 };
 const sunrise={armed:false,id:null};
 const SUN=[[30,0,0],[140,8,0],[255,60,0],[255,140,40],[255,200,130]];
@@ -348,16 +765,16 @@ $('#rgo').onclick=()=>{
   sunrise.armed=true;$('#rgo').textContent='Cancel';keepAwake(true);
   $('#rst').textContent=`Sunrise set. Starts ${new Date(startT).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}, full light at ${$('#rt').value}.`;
   sunrise.id=setInterval(()=>{
-    const n=Date.now();if(n<startT)return;
+    const n=Date.now();if(n<startT||!chr)return;
+    if(loop)stopLoop();
     if(!st.power){st.power=true;C.on()}
-    if(loop&&loop.name!=='sun')stopLoop();
     const p=clamp((n-startT)/D,0,1);
-    if(p<1){const c=sunCol(p);C.rgb(c,true);show(c,.2+.8*p);st.mode='sun'}
+    if(p<1){const c=sunCol(p);C.rgb(c,true);show(c,.2+.8*p)}
     else{clearInterval(sunrise.id);sunrise.armed=false;$('#rgo').textContent='Set';$('#rst').textContent='Good morning.';setWhite(100)}
   },1000);
 };
 
-/* ---------- photo ---------- */
+/* ---------- photo & TV ---------- */
 let palette=[];
 $('#pf').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
@@ -374,11 +791,29 @@ $('#pf').onchange=async e=>{
   $('#pal').innerHTML=palette.length?palette.map((c,i)=>`<button data-i="${i}" style="background:${rgb2hex(c)}" aria-label="Colour ${i+1}"></button>`).join(''):'<span class="mute">That photo is mostly greys, so there are no strong colours to use.</span>';
   $('#pcy').disabled=palette.length<2;URL.revokeObjectURL(img.src);
 };
-$('#pal').onclick=e=>{const i=e.target.dataset&&e.target.dataset.i;if(i!=null)setColour(rgb2hex(palette[+i]),100)};
+$('#pal').onclick=e=>{const i=e.target.dataset&&e.target.dataset.i;if(i!=null){const c=rgb2hex(palette[+i]);setColour(c,100);addRecent(c)}};
 $('#pcy').onclick=()=>{
   if(loop&&loop.name==='photo'){stopLoop();return}
-  const hold=6;runLoop('photo',t=>{const n=palette.length,x=t/hold,i=Math.floor(x)%n,f=clamp((x%1-.7)/.3,0,1),c=lerp(palette[i],palette[(i+1)%n],f);C.rgb(c,true);show(c,1)},100);
+  runLoop('photo',t=>{const n=palette.length,x=t/6,i=Math.floor(x)%n,f=clamp((x%1-.7)/.3,0,1),c=lerp(palette[i],palette[(i+1)%n],f);C.rgb(c,true);show(c,1)},100,()=>{$('#pcy').textContent='Cycle through these'});
   $('#pcy').textContent='Stop cycling';
+};
+$('#tvb').oninput=()=>$('#tvbv').textContent=$('#tvb').value+'%';
+$('#tvgo').onclick=async()=>{
+  if(loop&&loop.name==='tv'){stopLoop();return}
+  let vs;
+  try{vs=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:320},height:{ideal:180}}})}
+  catch(e){say("Couldn't use the camera. Allow camera access for this page in Chrome's site settings.");return}
+  const v=$('#tvv');v.srcObject=vs;v.style.display='block';await v.play().catch(()=>{});
+  const cx=$('#tvc').getContext('2d',{willReadFrequently:true});let cur=[0,0,0];
+  runLoop('tv',()=>{
+    if(v.readyState<2)return;cx.drawImage(v,0,0,32,18);
+    const d=cx.getImageData(0,0,32,18).data;let s=[0,0,0],w=0,lum=0;
+    for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0,wt=sat*sat*mx/255+.01;s[0]+=r*wt;s[1]+=g*wt;s[2]+=b*wt;w+=wt;lum+=mx}
+    let c=s.map(x=>x/w);const m=Math.max(...c)||1;c=c.map(x=>x*255/m);
+    const l=clamp(lum/(d.length/4)/180,.08,1)*+$('#tvb').value/100;
+    cur=lerp(cur,c.map(x=>x*l),.45);C.rgb(cur,true);show(c,l);
+  },90,()=>{vs.getTracks().forEach(x=>x.stop());v.srcObject=null;v.style.display='none';$('#tvgo').textContent='Start TV glow';$('#tvgo').classList.add('pri')});
+  $('#tvgo').textContent='Stop TV glow';$('#tvgo').classList.remove('pri');
 };
 
 /* ---------- scenes ---------- */
@@ -388,11 +823,12 @@ const DEF=[
   {id:'night-light',n:'Night light',s:{mode:'colour',colour:'#ff2a00',bright:6}},
   {id:'cosy',n:'Cosy candle',s:{mode:'fx',fx:'candle'}},
   {id:'chill',n:'Chill',s:{mode:'fx',fx:'ocean'}},
+  {id:'christmas',n:'Christmas',s:{mode:'fx',fx:'xmas'}},
   {id:'off',n:'Off',s:{mode:'off'}}
 ];
 let scenes=ls.get('bulbScenes',DEF);
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'scene';
-const sceneCol=s=>s.mode==='white'?rgb2hex(warm(s.white)):s.mode==='fx'?'#7a5cff':s.mode==='off'?'#26232b':s.colour;
+const sceneCol=s=>s.mode==='white'?rgb2hex(warm(s.white)):s.mode==='fx'||s.mode==='bi'?'#7a5cff':s.mode==='off'?'#26232b':s.colour;
 const link=id=>location.origin+location.pathname+'#'+id;
 function drawScenes(){
   $('#scenes').innerHTML=scenes.map((x,i)=>`<div class="scene"><span class="dot" style="background:${esc(sceneCol(x.s))}"></span>
@@ -401,12 +837,10 @@ function drawScenes(){
 }
 function applyScene(x){
   const s=x.s;
-  if(s.mode==='off')power(false);
-  else if(s.mode==='white')setWhite(s.white);
-  else if(s.mode==='fx')runFx(s.fx);
-  else setColour(s.colour,s.bright);
+  if(s.mode==='off')power(false);else applyState({...s,power:true});
   say('Scene: '+x.n);
 }
+let pendingScene=location.hash.slice(1)||null;
 $('#scenes').onclick=async e=>{
   const d=e.target.dataset||{};
   if(d.go!=null){if(!chr){pendingScene=scenes[+d.go].id;say('Connect the bulb first; the scene will apply once it does.');return}applyScene(scenes[+d.go])}
@@ -421,15 +855,14 @@ $('#scenes').onclick=async e=>{
 $('#ssave').onclick=()=>{
   const n=$('#sname').value.trim();if(!n){say('Type a name for the scene first.');$('#sname').focus();return}
   let id=slug(n);while(scenes.some(x=>x.id===id))id+='-2';
-  const s=!st.power?{mode:'off'}:st.mode==='white'?{mode:'white',white:st.white}:st.mode==='fx'?{mode:'fx',fx:st.fx}:{mode:'colour',colour:st.colour,bright:st.bright};
+  const s=!st.power?{mode:'off'}:st.mode==='white'?{mode:'white',white:st.white}:st.mode==='fx'?{mode:'fx',fx:st.fx}:st.mode==='bi'?{mode:'bi',bi:st.bi,bis:st.bis}:{mode:'colour',colour:st.colour,bright:st.bright};
   scenes.push({id,n,s});ls.set('bulbScenes',scenes);drawScenes();$('#sname').value='';say('Saved "'+n+'".');
 };
 drawScenes();
-let pendingScene=location.hash.slice(1)||null;
 addEventListener('hashchange',()=>{const id=location.hash.slice(1),x=scenes.find(s=>s.id===id);if(!x)return;chr?applyScene(x):(pendingScene=id)});
 
 /* ---------- connecting ---------- */
-function names(){return ls.get('bulbNames',{})}
+const names=()=>ls.get('bulbNames',{});
 const keyOf=d=>d.id.replace(/[^A-Za-z0-9_-]/g,'_');
 async function connect(d){
   say('Connecting to '+(d.name||'bulb')+'…');
@@ -437,11 +870,11 @@ async function connect(d){
   chr=await (await srv.getPrimaryService(SVC)).getCharacteristic(CHR);
   dev=d;ls.set('bulbLast',d.id);
   const nm=names()[keyOf(d)]||d.name||'My bulb';
-  $('#name').value=nm;$('#name').hidden=false;$('#title').hidden=true;
+  $('#name').value=nm;$('#name').hidden=false;$('#title').hidden=true;document.title=nm+' · Bulb Remote';
   $('#status').textContent='Connected · '+(d.name||'Bluetooth bulb')+' · tap the name to rename';
   $('#pw').hidden=false;$('#add').textContent='Switch bulb';$('#add').classList.remove('pri');$('#re').hidden=true;
-  d.addEventListener('gattserverdisconnected',onDrop);
-  st.power=true;show(hex2rgb(st.colour),st.bright/100);say('');
+  d.removeEventListener('gattserverdisconnected',onDrop);d.addEventListener('gattserverdisconnected',onDrop);
+  say('');
   try{
     const n=await (await srv.getPrimaryService(NSVC)).getCharacteristic(NCHR);
     await n.startNotifications();
@@ -450,12 +883,13 @@ async function connect(d){
       st.power=v[2]===0x23;
       if(v[6]+v[7]+v[8]>0){const m=Math.max(v[6],v[7],v[8]);st.mode='colour';st.bright=Math.max(3,Math.round(m/2.55));st.colour=rgb2hex([v[6],v[7],v[8]].map(x=>x*255/m));$('#col').value=st.colour;$('#br').value=st.bright;$('#bv').textContent=st.bright+'%'}
       else if(v[9]>0){st.mode='white';st.white=Math.round(v[9]/2.55);$('#wh').value=st.white;$('#wv').textContent=st.white+'%'}
-      st.mode==='white'?show(warm(st.white),.3+st.white/140):show(hex2rgb(st.colour),st.bright/100);
-      if(!st.power)show([0,0,0],0);
+      showStatic();
     });
-    C.status();
   }catch(e){}
-  if(pendingScene){const x=scenes.find(s=>s.id===pendingScene);pendingScene=null;if(x)setTimeout(()=>applyScene(x),400)}
+  const saved=ls.get('bulbState',null);
+  if(pendingScene){const x=scenes.find(s=>s.id===pendingScene);pendingScene=null;if(x){setTimeout(()=>applyScene(x),300);return}}
+  if(saved){setTimeout(()=>{applyState(saved);say('Put the bulb back to how you left it.')},300)}
+  else C.status();
 }
 function onDrop(){
   chr=null;stopLoop();
@@ -477,6 +911,7 @@ $('#add').onclick=async()=>{
   }
 };
 $('#re').onclick=async()=>{if(!dev)return;try{await connect(dev)}catch(e){say("Couldn't reconnect. Is the bulb on, and the Happy Lighting app closed?")}};
+showStatic();
 (async()=>{
   if(!navigator.bluetooth){say("This browser can't use Bluetooth. Use Chrome on Android, or Bluefy on iPhone.");return}
   if(!navigator.bluetooth.getDevices)return;
@@ -486,7 +921,7 @@ $('#re').onclick=async()=>{if(!dev)return;try{await connect(dev)}catch(e){say("C
     dev=d;const nm=names()[keyOf(d)]||d.name||'bulb';
     $('#re').hidden=false;$('#re').textContent='Reconnect '+nm;$('#status').textContent='Looking for '+nm+'…';
     await connect(d);
-  }catch(e){$('#status').textContent='Not connected';if(dev){$('#re').hidden=false}say('')}
+  }catch(e){$('#status').textContent='Not connected';if(dev)$('#re').hidden=false;say('')}
 })();
 }
 </script>
