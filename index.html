@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulb Remote</title>
+<meta name="claude:search" content="A browser remote for cheap Bluetooth colour bulbs of the Happy Lighting / Triones kind. Connect each bulb over Web Bluetooth, give it a name, switch it on or off, pick a colour, warm white or a built-in effect. Dark page with a glowing bulb drawing per light, like a small smart-home app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, quiet, a home gadget remote
+   IDEA: a little lamp shelf — each bulb is a glass globe that glows in its colour
+   PICTURE: one drawn bulb per connected light, lit with its live colour
+   COLOUR and TYPE: night room #15131a, warm lamplight accent #ffb648, Sora
+   LAYOUT: title, connect button, then a card per bulb (bulb drawing + controls), stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe6,#15131a);--card:light-dark(#fffaf2,#211e28);--ink:light-dark(#1d1a22,#f3eee6);--mute:light-dark(#6b6472,#a69fae);--line:light-dark(#e3d9c8,#34303d);--acc:#ffb648;--accInk:#241800}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,56px) max(5vw,16px);max-width:1100px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+header p{margin:0 0 18px;color:var(--mute);max-width:62ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#msg{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);display:none}
+#msg.show{display:block}
+</style>
+<div class="band">
+<header>
+<h1>Bulb Remote</h1>
+<p>Control your Happy Lighting bulbs from a browser. Tap <b>Add a bulb</b>, pick one from the list, and give it a name. Close the Happy Lighting app first, because a bulb only takes one connection at a time.</p>
+<div class="row">
+<button class="pri" id="add">Add a bulb</button>
+<button id="allOn">All on</button>
+<button id="allOff">All off</button>
+</div>
+<div id="msg" role="status"></div>
+</header>
+</div>
+
+<style>
+#list{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px}
+.globe{width:120px;height:170px}
+.name{width:100%;font-size:20px;font-weight:600;border:0;border-bottom:2px dashed var(--line);background:transparent;padding:4px 0;min-height:44px}
+.sub{font-size:13px;color:var(--mute);margin:2px 0 12px}
+label{display:block;font-size:14px;color:var(--mute);margin-top:10px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+input[type=color]{width:64px;height:44px;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--card)}
+select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 10px;width:100%}
+.pw{width:100%;margin-bottom:4px}
+.pw.on{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sw{width:36px;height:36px;min-height:0;padding:0;border-radius:50%}
+.empty{color:var(--mute);border:2px dashed var(--line);border-radius:20px;padding:28px;text-align:center}
+@media(max-width:600px){.card{grid-template-columns:1fr}.globe{margin:0 auto}}
+</style>
+<div class="band" style="padding-top:0">
+<div id="list"><div class="empty">No bulbs connected yet. Switch the bulbs on at the wall, then tap <b>Add a bulb</b>.</div></div>
+</div>
+
+<style>
+footer{color:var(--mute);font-size:14px}
+footer details{margin-top:8px}
+</style>
+<div class="band" style="padding-top:0">
+<footer>
+<p>This needs Web Bluetooth. That means Chrome or Edge on Android, Windows, Mac or Linux. On an iPhone, use the free <b>Bluefy</b> browser, because Safari doesn't support Web Bluetooth. Names are saved in this browser only.</p>
+<details><summary>If a bulb doesn't respond</summary>
+<p>Make sure the Happy Lighting app is fully closed on every phone nearby. Turn the bulb off and on at the wall, then add it again. Bulbs usually show in the list as names like "Triones", "LEDBLE", "QHM" or "BLE-LED". If yours shows something else, it may use a different protocol, so let Claude know what it says.</p>
+</details>
+</footer>
+</div>
+
+<script>
+{
+const SVC=0xffd5, CHR=0xffd9, NSVC=0xffd0, NCHR=0xffd4;
+const EFFECTS=[[0x25,'Seven-colour fade'],[0x26,'Red pulse'],[0x27,'Green pulse'],[0x28,'Blue pulse'],[0x29,'Yellow pulse'],[0x2a,'Cyan pulse'],[0x2b,'Purple pulse'],[0x2c,'White pulse'],[0x2d,'Red/green fade'],[0x2e,'Red/blue fade'],[0x2f,'Green/blue fade'],[0x30,'Seven-colour strobe'],[0x38,'Seven-colour jump']];
+const SW=['#ff0000','#ff7a00','#ffd000','#00ff40','#00d0ff','#0040ff','#a000ff','#ff00a0'];
+const bulbs=new Map();
+const $=s=>document.querySelector(s);
+const list=$('#list'), msg=$('#msg');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function say(t){msg.textContent=t;msg.classList.toggle('show',!!t)}
+function loadNames(){try{return JSON.parse(localStorage.getItem('bulbNames')||'{}')}catch(e){return {}}}
+function saveName(id,n){const all=loadNames();all[id]=n;try{localStorage.setItem('bulbNames',JSON.stringify(all))}catch(e){}}
+const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+
+if(!('bluetooth' in navigator)){
+  say("This browser can't use Bluetooth. Open the page in Chrome on Android (or Bluefy on iPhone).");
+}
+
+async function write(b,bytes){
+  if(!b.chr) return;
+  const data=new Uint8Array(bytes);
+  b.queue=b.queue.then(async()=>{
+    try{
+      if(b.chr.writeValueWithoutResponse) await b.chr.writeValueWithoutResponse(data);
+      else await b.chr.writeValue(data);
+    }catch(e){
+      try{await b.chr.writeValue(data)}catch(e2){say('Lost contact with '+b.name+'. Try adding it again.')}
+    }
+  });
+  return b.queue;
+}
+const cmd={
+  on:b=>write(b,[0xcc,0x23,0x33]),
+  off:b=>write(b,[0xcc,0x24,0x33]),
+  rgb:(b,r,g,bl)=>write(b,[0x56,r,g,bl,0x00,0xf0,0xaa]),
+  white:(b,w)=>write(b,[0x56,0,0,0,w,0x0f,0xaa]),
+  effect:(b,m,s)=>write(b,[0xbb,m,s,0x44]),
+  status:b=>write(b,[0xef,0x01,0x77])
+};
+
+function applyColour(b){
+  const [r,g,bl]=hex2rgb(b.colour), k=b.bright/100;
+  cmd.rgb(b,Math.round(r*k),Math.round(g*k),Math.round(bl*k));
+  b.mode='colour';paint(b);
+}
+
+function globeSVG(id){
+  return `<svg class="globe" viewBox="0 0 120 170" aria-hidden="true">
+  <defs><radialGradient id="g${id}" cx="42%" cy="38%" r="65%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" class="c1"/><stop offset="1" class="c2"/></radialGradient>
+  <filter id="f${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+  <circle class="halo" cx="60" cy="62" r="46" filter="url(#f${id})"/>
+  <path d="M60 10a48 48 0 0 0-30 85c6 5 9 11 10 18h40c1-7 4-13 10-18A48 48 0 0 0 60 10z" fill="url(#g${id})" stroke="rgba(0,0,0,.15)"/>
+  <rect x="38" y="115" width="44" height="10" rx="3" fill="#b9b3a8"/><rect x="40" y="127" width="40" height="9" rx="3" fill="#a29c91"/>
+  <rect x="42" y="138" width="36" height="9" rx="3" fill="#8c867c"/><path d="M48 149h24l-6 12h-12z" fill="#55504a"/>
+  <path d="M30 140h60" stroke="#55504a" stroke-width="3"/>
+  </svg>`;
+}
+
+function paint(b){
+  const el=b.el; if(!el) return;
+  let col='#3a3640';
+  if(b.power){
+    if(b.mode==='white'){const v=Math.round(150+b.white*1.05);col=`rgb(255,${Math.min(255,v)},${Math.round(v*.55)})`}
+    else if(b.mode==='effect') col='#c48cff';
+    else col=b.colour;
+  }
+  el.querySelector('.c1').setAttribute('stop-color',col);
+  el.querySelector('.c2').setAttribute('stop-color',b.power?col:'#26232b');
+  const halo=el.querySelector('.halo');
+  halo.setAttribute('fill',col);
+  halo.setAttribute('opacity',b.power?(b.mode==='white'?.25+b.white/400:.25+b.bright/250):0);
+  const pw=el.querySelector('.pw');
+  pw.classList.toggle('on',b.power);pw.textContent=b.power?'On — tap to switch off':'Off — tap to switch on';
+}
+
+function render(b){
+  if(list.querySelector('.empty')) list.innerHTML='';
+  const el=document.createElement('div');
+  el.className='card';el.id='b-'+b.key;
+  el.innerHTML=`${globeSVG(b.key)}<div>
+    <input class="name" aria-label="Bulb name" value="${esc(b.name)}">
+    <div class="sub">Bluetooth name: ${esc(b.dev.name||'unknown')}</div>
+    <button class="pw"></button>
+    <label>Colour</label>
+    <div class="row"><input type="color" class="col" value="${b.colour}" aria-label="Pick a colour">
+      <div class="swatches">${SW.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div></div>
+    <label>Colour brightness <span class="bv">${b.bright}%</span></label>
+    <input type="range" class="br" min="5" max="100" value="${b.bright}">
+    <label>Warm white <span class="wv">${b.white}%</span></label>
+    <input type="range" class="wh" min="0" max="100" value="${b.white}">
+    <label>Effect</label>
+    <select class="fx"><option value="">None</option>${EFFECTS.map(([m,n])=>`<option value="${m}">${n}</option>`).join('')}</select>
+    <label>Effect speed</label>
+    <input type="range" class="sp" min="1" max="31" value="16" aria-label="Effect speed (left is fast)">
+    <div class="row" style="margin-top:12px"><button class="dc">Disconnect</button></div>
+  </div>`;
+  list.appendChild(el);b.el=el;
+  const q=s=>el.querySelector(s);
+  q('.name').addEventListener('change',e=>{b.name=e.target.value.trim()||b.dev.name||'Bulb';saveName(b.key,b.name)});
+  q('.pw').addEventListener('click',()=>{b.power=!b.power;(b.power?cmd.on:cmd.off)(b);paint(b)});
+  q('.col').addEventListener('input',e=>{b.colour=e.target.value;b.power=true;applyColour(b)});
+  el.querySelectorAll('.sw').forEach(s=>s.addEventListener('click',()=>{b.colour=s.dataset.c;q('.col').value=b.colour;b.power=true;applyColour(b)}));
+  q('.br').addEventListener('input',e=>{b.bright=+e.target.value;q('.bv').textContent=b.bright+'%';b.power=true;applyColour(b)});
+  q('.wh').addEventListener('input',e=>{b.white=+e.target.value;q('.wv').textContent=b.white+'%';b.power=true;b.mode='white';cmd.white(b,Math.round(b.white*2.55));paint(b)});
+  const fx=()=>{const m=q('.fx').value;if(!m)return applyColour(b);b.power=true;b.mode='effect';cmd.effect(b,+m,+q('.sp').value);paint(b)};
+  q('.fx').addEventListener('change',fx);q('.sp').addEventListener('change',fx);
+  q('.dc').addEventListener('click',()=>{try{b.dev.gatt.disconnect()}catch(e){}});
+  paint(b);
+}
+
+async function connect(dev){
+  const key=dev.id.replace(/[^A-Za-z0-9_-]/g,'_');
+  if(bulbs.has(key)){say('That bulb is already connected.');return}
+  say('Connecting to '+(dev.name||'bulb')+'…');
+  const server=await dev.gatt.connect();
+  const svc=await server.getPrimaryService(SVC);
+  const chr=await svc.getCharacteristic(CHR);
+  const names=loadNames();
+  const b={key,dev,chr,queue:Promise.resolve(),name:names[key]||dev.name||('Bulb '+(bulbs.size+1)),power:true,colour:'#ffb648',bright:100,white:80,mode:'colour'};
+  bulbs.set(key,b);render(b);
+  dev.addEventListener('gattserverdisconnected',()=>{bulbs.delete(key);b.el&&b.el.remove();if(!bulbs.size)list.innerHTML='<div class="empty">No bulbs connected. Tap <b>Add a bulb</b>.</div>';say(b.name+' disconnected.')});
+  try{
+    const n=await (await server.getPrimaryService(NSVC)).getCharacteristic(NCHR);
+    await n.startNotifications();
+    n.addEventListener('characteristicvaluechanged',e=>{
+      const v=new Uint8Array(e.target.value.buffer);
+      if(v[0]!==0x66||v.length<10) return;
+      b.power=v[2]===0x23;
+      if(v[9]>0&&v[6]+v[7]+v[8]===0){b.mode='white';b.white=Math.round(v[9]/2.55)}
+      else if(v[6]+v[7]+v[8]>0){b.mode='colour';b.colour='#'+[v[6],v[7],v[8]].map(x=>x.toString(16).padStart(2,'0')).join('');b.bright=100;b.el.querySelector('.col').value=b.colour}
+      paint(b);
+    });
+    cmd.status(b);
+  }catch(e){}
+  say(b.name+' connected. Tap its name to rename it.');
+}
+
+$('#add').addEventListener('click',async()=>{
+  if(!navigator.bluetooth){say("This browser can't use Bluetooth. Try Chrome on Android, or Bluefy on iPhone.");return}
+  try{
+    const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC,NSVC]});
+    await connect(dev);
+  }catch(e){
+    if(e.name==='NotFoundError') say('No bulb picked. Switch the bulbs on and close the Happy Lighting app, then try again.');
+    else if(e.name==='SecurityError') say("Bluetooth is blocked in this view. Open the page in its own tab in Chrome (or Bluefy on iPhone) and try again.");
+    else say("Couldn't connect: "+e.message+'. If it was listed under an unusual name, it may not be a Happy Lighting bulb.');
+  }
+});
+$('#allOn').addEventListener('click',()=>bulbs.forEach(b=>{b.power=true;cmd.on(b);paint(b)}));
+$('#allOff').addEventListener('click',()=>bulbs.forEach(b=>{b.power=false;cmd.off(b);paint(b)}));
+}
+</script>
+</body>
+</html>
