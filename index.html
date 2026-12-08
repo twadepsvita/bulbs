@@ -94,7 +94,12 @@ textarea{width:100%;min-height:110px;resize:vertical}
 .vrow input{width:100%}
 #pal{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 #pal button{width:56px;height:56px;border-radius:14px}
-#tvv{width:100%;max-height:200px;border-radius:12px;background:#000;margin-top:10px;display:none;object-fit:cover}
+#tvwrap{position:relative;margin-top:10px;display:none;touch-action:none;user-select:none}
+#tvv{width:100%;height:auto;display:block;border-radius:12px;background:#000}
+#tvbox{position:absolute;border:3px solid var(--acc);border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);cursor:move;touch-action:none}
+#tvbox i{position:absolute;width:34px;height:34px;border-radius:50%;background:var(--acc);border:3px solid #fff;touch-action:none}
+#tvbox i[data-h=tl]{left:-3px;top:-3px}#tvbox i[data-h=tr]{right:-3px;top:-3px}#tvbox i[data-h=bl]{left:-3px;bottom:-3px}#tvbox i[data-h=br]{right:-3px;bottom:-3px}
+#tvwrap{overflow:hidden;border-radius:12px}
 canvas.hid{display:none}
 </style>
 <nav class="tabs" role="tablist">
@@ -275,9 +280,14 @@ Chippy</textarea>
 <section class="panel" id="p-photo">
 <div class="box">
 <h2>TV glow</h2>
-<p class="mute">Prop the phone up with its back camera facing the TV. The bulb follows the main colour on screen. Nothing is recorded.</p>
-<video id="tvv" muted playsinline></video>
+<p class="mute">Prop the phone up with its back camera facing the TV. Zoom in, then drag the corners of the box to fit around the TV screen, so only the screen is read. Nothing is recorded.</p>
+<div id="tvwrap"><video id="tvv" muted playsinline></video>
+<div id="tvbox"><i data-h="tl"></i><i data-h="tr"></i><i data-h="bl"></i><i data-h="br"></i></div></div>
+<div id="tvzw" hidden><label>Camera zoom <span id="tvzv">1×</span></label><input type="range" id="tvz" min="1" max="1" step="0.1" value="1"></div>
+<div class="row" style="margin-top:8px"><button id="tvreset" hidden>Reset the box</button></div>
 <label>Brightness <span id="tvbv">80%</span></label><input type="range" id="tvb" min="10" max="100" value="80">
+<label>Responsiveness <span id="tvrv">Balanced</span></label><input type="range" id="tvr" min="1" max="100" value="45">
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tve" checked style="width:22px;height:22px"> Favour the edges of the picture (ignores subtitles and the middle)</label>
 <div class="row" style="margin-top:12px"><button class="pri" id="tvgo">Start TV glow</button></div>
 </div>
 <div class="box">
@@ -798,21 +808,73 @@ $('#pcy').onclick=()=>{
   $('#pcy').textContent='Stop cycling';
 };
 $('#tvb').oninput=()=>$('#tvbv').textContent=$('#tvb').value+'%';
+const tvrLabel=()=>{const r=+$('#tvr').value;$('#tvrv').textContent=r<25?'Calm':r<65?'Balanced':'Quick'};
+const tvs=ls.get('bulbTv',{});
+if(tvs.r)$('#tvr').value=tvs.r;if(tvs.e!=null)$('#tve').checked=tvs.e;if(tvs.b)$('#tvb').value=tvs.b;
+$('#tvbv').textContent=$('#tvb').value+'%';tvrLabel();
+const tvSave=()=>{tvs.r=+$('#tvr').value;tvs.e=$('#tve').checked;tvs.b=+$('#tvb').value;ls.set('bulbTv',tvs)};
+$('#tvr').oninput=()=>{tvrLabel();tvSave()};$('#tve').onchange=tvSave;$('#tvb').onchange=tvSave;
+/* the framing box, kept as fractions of the camera picture */
+let box=tvs.box||{x:.1,y:.15,w:.8,h:.7};
+function drawBox(){const b=$('#tvbox');b.style.left=box.x*100+'%';b.style.top=box.y*100+'%';b.style.width=box.w*100+'%';b.style.height=box.h*100+'%'}
+drawBox();
+$('#tvreset').onclick=()=>{box={x:.1,y:.15,w:.8,h:.7};drawBox();tvs.box=box;ls.set('bulbTv',tvs)};
+{
+  let drag=null;const wrap=$('#tvwrap'),MIN=.08;
+  $('#tvbox').addEventListener('pointerdown',e=>{
+    e.preventDefault();const r=wrap.getBoundingClientRect();
+    drag={h:e.target.dataset.h||'move',sx:e.clientX,sy:e.clientY,b:{...box},W:r.width,H:r.height,id:e.pointerId};
+    try{$('#tvbox').setPointerCapture(e.pointerId)}catch(err){}
+  });
+  $('#tvbox').addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const dx=(e.clientX-drag.sx)/drag.W,dy=(e.clientY-drag.sy)/drag.H,b={...drag.b};
+    if(drag.h==='move'){b.x=clamp(b.x+dx,0,1-b.w);b.y=clamp(b.y+dy,0,1-b.h)}
+    else{
+      let x1=b.x,y1=b.y,x2=b.x+b.w,y2=b.y+b.h;
+      if(drag.h.includes('l'))x1=clamp(x1+dx,0,x2-MIN);else x2=clamp(x2+dx,x1+MIN,1);
+      if(drag.h.includes('t'))y1=clamp(y1+dy,0,y2-MIN);else y2=clamp(y2+dy,y1+MIN,1);
+      b.x=x1;b.y=y1;b.w=x2-x1;b.h=y2-y1;
+    }
+    box=b;drawBox();
+  });
+  const end=()=>{if(drag){drag=null;tvs.box=box;ls.set('bulbTv',tvs)}};
+  $('#tvbox').addEventListener('pointerup',end);$('#tvbox').addEventListener('pointercancel',end);
+}
 $('#tvgo').onclick=async()=>{
   if(loop&&loop.name==='tv'){stopLoop();return}
   let vs;
-  try{vs=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:320},height:{ideal:180}}})}
+  try{vs=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}})}
   catch(e){say("Couldn't use the camera. Allow camera access for this page in Chrome's site settings.");return}
-  const v=$('#tvv');v.srcObject=vs;v.style.display='block';await v.play().catch(()=>{});
-  const cx=$('#tvc').getContext('2d',{willReadFrequently:true});let cur=[0,0,0];
+  const v=$('#tvv');v.srcObject=vs;$('#tvwrap').style.display='block';$('#tvreset').hidden=false;await v.play().catch(()=>{});
+  /* real camera zoom, where the phone allows it */
+  const tr=vs.getVideoTracks()[0];let caps={};try{caps=tr.getCapabilities?tr.getCapabilities():{}}catch(e){}
+  if(caps.zoom&&caps.zoom.max>caps.zoom.min){
+    const z=$('#tvz');z.min=caps.zoom.min;z.max=caps.zoom.max;z.step=caps.zoom.step||.1;
+    z.value=clamp(tvs.zoom||caps.zoom.min,caps.zoom.min,caps.zoom.max);$('#tvzw').hidden=false;
+    const apply=()=>{$('#tvzv').textContent=(+z.value).toFixed(1)+'×';tr.applyConstraints({advanced:[{zoom:+z.value}]}).catch(()=>{})};
+    z.oninput=apply;z.onchange=()=>{tvs.zoom=+z.value;ls.set('bulbTv',tvs)};apply();
+  }else{$('#tvzw').hidden=true;say("This camera doesn't offer zoom to web pages. Drag the box tight around the TV instead: it works like a zoom.")}
+  const cx=$('#tvc').getContext('2d',{willReadFrequently:true});let cur=[0,0,0],lastCol=[255,190,140];
+  const W=32,H=18;
   runLoop('tv',()=>{
-    if(v.readyState<2)return;cx.drawImage(v,0,0,32,18);
-    const d=cx.getImageData(0,0,32,18).data;let s=[0,0,0],w=0,lum=0;
-    for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0,wt=sat*sat*mx/255+.01;s[0]+=r*wt;s[1]+=g*wt;s[2]+=b*wt;w+=wt;lum+=mx}
+    if(v.readyState<2||!v.videoWidth)return;
+    const vw=v.videoWidth,vh=v.videoHeight;
+    cx.drawImage(v,box.x*vw,box.y*vh,Math.max(1,box.w*vw),Math.max(1,box.h*vh),0,0,W,H);
+    const d=cx.getImageData(0,0,W,H).data,edge=$('#tve').checked;let s=[0,0,0],w=0,lum=0,n=0;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const i=(y*W+x)*4,r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0;
+      let pos=1;if(edge){const e2=Math.max(Math.abs(x-(W-1)/2)/((W-1)/2),Math.abs(y-(H-1)/2)/((H-1)/2));pos=.15+1.7*e2*e2;if(y>H*.72&&Math.abs(x-(W-1)/2)<W*.3)pos*=.1}
+      const wt=(sat*sat*mx/255+.004)*pos;s[0]+=r*wt;s[1]+=g*wt;s[2]+=b*wt;w+=wt;lum+=mx*pos;n+=pos;
+    }
+    const bright=lum/n/255;
     let c=s.map(x=>x/w);const m=Math.max(...c)||1;c=c.map(x=>x*255/m);
-    const l=clamp(lum/(d.length/4)/180,.08,1)*+$('#tvb').value/100;
-    cur=lerp(cur,c.map(x=>x*l),.45);C.rgb(cur,true);show(c,l);
-  },90,()=>{vs.getTracks().forEach(x=>x.stop());v.srcObject=null;v.style.display='none';$('#tvgo').textContent='Start TV glow';$('#tvgo').classList.add('pri')});
+    const satOK=Math.max(...c)-Math.min(...c)>40;
+    if(bright<.07||!satOK)c=lerp(lastCol,[255,190,140],.15);else lastCol=c;
+    const l=clamp((bright-.03)/.45,.02,1)*+$('#tvb').value/100;
+    const a=.06+.84*(+$('#tvr').value/100);
+    cur=lerp(cur,c.map(x=>x*l),a);C.rgb(cur,true);show(c,Math.max(l,.03));
+  },80,()=>{vs.getTracks().forEach(x=>x.stop());v.srcObject=null;$('#tvwrap').style.display='none';$('#tvzw').hidden=true;$('#tvreset').hidden=true;$('#tvgo').textContent='Start TV glow';$('#tvgo').classList.add('pri')});
   $('#tvgo').textContent='Stop TV glow';$('#tvgo').classList.remove('pri');
 };
 
